@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>SecureOTP</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/tabler-icons.min.css" />
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --teal: #1D9E75; --teal-dark: #0F6E56; --teal-light: #E1F5EE;
+    --bg: #ffffff; --bg2: #f5f5f5; --bg3: #efefef;
+    --text: #1a1a1a; --text2: #666; --text3: #999;
+    --border: rgba(0,0,0,0.12); --border2: rgba(0,0,0,0.2);
+    --danger: #A32D2D; --warn: #EF9F27;
+    --radius: 8px; --radius-lg: 12px;
+    --font: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    --mono: 'Courier New', 'Lucida Console', monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1c1c1e; --bg2: #2c2c2e; --bg3: #3a3a3c;
+      --text: #f2f2f7; --text2: #aeaeb2; --text3: #636366;
+      --border: rgba(255,255,255,0.12); --border2: rgba(255,255,255,0.2);
+      --teal-light: #04342C;
+    }
+  }
+  body {
+    background: var(--bg3);
+    font-family: var(--font);
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+  }
+  .app {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    width: 100%;
+    max-width: 420px;
+    overflow: hidden;
+    box-shadow: 0 4px 24px rgba(0,0,0,0.08);
+  }
+  .topbar {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--border);
+  }
+  .topbar-title { font-size: 16px; font-weight: 600; color: var(--text); }
+  .icon-btn {
+    background: none; border: none; cursor: pointer;
+    color: var(--text2); padding: 4px; display: flex; align-items: center;
+    border-radius: 6px;
+  }
+  .icon-btn:hover { background: var(--bg2); color: var(--text); }
+  .body { padding: 20px; }
+  .vault-row {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 20px;
+  }
+  .vault-info h2 { font-size: 16px; font-weight: 600; color: var(--text); }
+  .vault-info p { font-size: 13px; color: var(--text2); margin-top: 2px; }
+  .otp-block { text-align: center; margin-bottom: 8px; }
+  .otp-code {
+    font-family: var(--mono);
+    font-size: 48px; font-weight: 600;
+    letter-spacing: 14px;
+    color: var(--teal);
+  }
+  .otp-bar {
+    height: 3px; background: var(--bg2);
+    border-radius: 2px; margin: 10px 0 5px; overflow: hidden;
+  }
+  .otp-bar-fill {
+    height: 3px; border-radius: 2px; background: var(--teal);
+    transition: width 1s linear, background 0.5s;
+  }
+  .otp-bar-fill.warn { background: var(--warn); }
+  .otp-bar-fill.danger { background: #E24B4A; }
+  .expire-row {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 18px;
+  }
+  .expire-label { font-size: 13px; color: var(--text2); }
+  .copy-btn {
+    background: var(--teal); color: #fff; border: none;
+    border-radius: 8px; padding: 8px 18px;
+    font-size: 13px; font-weight: 600; cursor: pointer;
+    display: flex; align-items: center; gap: 6px;
+    transition: background 0.2s;
+  }
+  .copy-btn:hover { background: var(--teal-dark); }
+  .copy-btn.copied { background: var(--teal-dark); }
+  .field-label {
+    font-size: 11px; font-weight: 600; color: var(--text2);
+    text-transform: uppercase; letter-spacing: 0.6px; margin-bottom: 6px;
+  }
+  .secret-wrap { position: relative; margin-bottom: 14px; }
+  .secret-wrap input {
+    width: 100%; padding: 10px 40px 10px 12px;
+    font-family: var(--mono); font-size: 14px;
+    border: 1px solid var(--border2); border-radius: var(--radius);
+    background: var(--bg); color: var(--text); outline: none;
+  }
+  .secret-wrap input:focus { border-color: var(--teal); box-shadow: 0 0 0 3px rgba(29,158,117,0.15); }
+  .eye-btn {
+    position: absolute; right: 10px; top: 50%; transform: translateY(-50%);
+    background: none; border: none; cursor: pointer; color: var(--text2); padding: 2px;
+  }
+  .eye-btn:hover { color: var(--text); }
+  .selects-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 14px; }
+  select {
+    width: 100%; padding: 10px 12px;
+    font-size: 14px; font-family: var(--font);
+    border: 1px solid var(--border2); border-radius: var(--radius);
+    background: var(--bg); color: var(--text); outline: none; cursor: pointer;
+  }
+  select:focus { border-color: var(--teal); box-shadow: 0 0 0 3px rgba(29,158,117,0.15); }
+  .verify-row { display: flex; gap: 8px; margin-bottom: 6px; }
+  .verify-row input {
+    flex: 1; padding: 10px 12px;
+    font-family: var(--mono); letter-spacing: 5px; font-size: 16px;
+    border: 1px solid var(--border2); border-radius: var(--radius);
+    background: var(--bg); color: var(--text); outline: none;
+  }
+  .verify-row input:focus { border-color: var(--teal); box-shadow: 0 0 0 3px rgba(29,158,117,0.15); }
+  .verify-btn {
+    background: var(--teal); color: #fff; border: none;
+    border-radius: var(--radius); padding: 0 20px;
+    font-size: 14px; font-weight: 600; cursor: pointer; white-space: nowrap;
+    transition: background 0.2s;
+  }
+  .verify-btn:hover { background: var(--teal-dark); }
+  .verify-result { font-size: 13px; margin-bottom: 14px; min-height: 18px; color: var(--text3); }
+  .recent-header {
+    display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px;
+  }
+  .recent-title { font-size: 15px; font-weight: 600; color: var(--text); }
+  .clear-btn {
+    font-size: 12px; font-weight: 600; color: var(--teal);
+    background: none; border: none; cursor: pointer; letter-spacing: 0.4px;
+  }
+  .clear-btn:hover { color: var(--teal-dark); }
+  .history-item {
+    display: flex; align-items: center; gap: 12px;
+    padding: 11px 0; border-bottom: 1px solid var(--border);
+  }
+  .history-item:last-child { border-bottom: none; }
+  .hist-icon {
+    width: 34px; height: 34px; border-radius: 50%;
+    background: var(--teal-light); display: flex; align-items: center;
+    justify-content: center; flex-shrink: 0;
+  }
+  .hist-icon i { font-size: 16px; color: var(--teal-dark); }
+  .hist-otp { font-family: var(--mono); font-size: 15px; font-weight: 600; letter-spacing: 3px; color: var(--text); }
+  .hist-ago { font-size: 12px; color: var(--text2); margin-top: 1px; }
+  .hist-arrow { margin-left: auto; color: var(--text3); font-size: 16px; }
+  .empty-hist { font-size: 13px; color: var(--text3); padding: 8px 0; }
+  .botbar { display: flex; border-top: 1px solid var(--border); }
+  .bot-btn {
+    flex: 1; display: flex; flex-direction: column; align-items: center;
+    gap: 4px; padding: 14px 0; background: none; border: none; cursor: pointer;
+    font-size: 11px; color: var(--text2); font-family: var(--font);
+  }
+  .bot-btn i { font-size: 20px; }
+  .bot-btn.active { color: var(--teal); }
+  .bot-pill {
+    background: var(--teal); color: #fff;
+    border-radius: 20px; padding: 5px 18px;
+    font-size: 12px; font-weight: 600;
+    display: flex; align-items: center; gap: 5px;
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="topbar">
+    <i class="ti ti-shield" style="font-size:20px;color:#1D9E75"></i>
+    <span class="topbar-title">SecureOTP</span>
+    <button class="icon-btn" aria-label="Settings"><i class="ti ti-settings" style="font-size:20px"></i></button>
+  </div>
+
+  <div class="body">
+    <div class="vault-row">
+      <div class="vault-info">
+        <h2>Personal Vault</h2>
+        <p>Google Account</p>
+      </div>
+      <i class="ti ti-shield-check" style="font-size:24px;color:#1D9E75"></i>
+    </div>
+
+    <div class="otp-block">
+      <div class="otp-code" id="otpDisplay">--- ---</div>
+    </div>
+    <div class="otp-bar"><div class="otp-bar-fill" id="timerBar" style="width:100%"></div></div>
+    <div class="expire-row">
+      <span class="expire-label" id="expireLabel">Expires in --s</span>
+      <button class="copy-btn" id="copyBtn" onclick="copyOTP()">
+        <i class="ti ti-copy" style="font-size:14px"></i> Copy
+      </button>
+    </div>
+
+    <div class="field-label">Secret key</div>
+    <div class="secret-wrap">
+      <input type="password" id="secretInput" value="JBSWY3DPEHPK3PXP" oninput="refresh()" />
+      <button class="eye-btn" onclick="toggleSecret()" aria-label="Toggle visibility">
+        <i class="ti ti-eye" id="eyeIcon" style="font-size:17px"></i>
+      </button>
+    </div>
+
+    <div class="selects-row">
+      <div>
+        <div class="field-label">Digits</div>
+        <select id="digitsSelect" onchange="refresh()">
+          <option value="6">6 Digits</option>
+          <option value="8" selected>8 Digits</option>
+        </select>
+      </div>
+      <div>
+        <div class="field-label">Period</div>
+        <select id="periodSelect" onchange="refresh()">
+          <option value="30" selected>30 Seconds</option>
+          <option value="60">60 Seconds</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="field-label">Verify OTP</div>
+    <div class="verify-row">
+      <input type="text" id="verifyInput" placeholder="Enter code to test" maxlength="8" oninput="verifyOTP()" />
+      <button class="verify-btn" onclick="verifyOTP()">Verify</button>
+    </div>
+    <div class="verify-result" id="verifyResult"></div>
+
+    <div class="recent-header">
+      <span class="recent-title">Recent Codes</span>
+      <button class="clear-btn" onclick="clearHistory()">CLEAR ALL</button>
+    </div>
+    <div id="historyList"><div class="empty-hist">No codes generated yet.</div></div>
+  </div>
+
+  <div class="botbar">
+    <button class="bot-btn active">
+      <span class="bot-pill"><i class="ti ti-key" style="font-size:13px;vertical-align:-1px"></i> Codes</span>
+    </button>
+    <button class="bot-btn">
+      <i class="ti ti-circle-plus"></i>
+      <span>Add Account</span>
+    </button>
+  </div>
+</div>
+
+<script>
+const B32='ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+function b32dec(s){s=s.replace(/=+$/,'').toUpperCase();let bits=0,val=0,out=[];for(let c of s){const i=B32.indexOf(c);if(i<0)continue;val=(val<<5)|i;bits+=5;if(bits>=8){bits-=8;out.push((val>>bits)&0xFF);}}return new Uint8Array(out);}
+async function hmac1(key,data){const k=await crypto.subtle.importKey('raw',key,{name:'HMAC',hash:'SHA-1'},false,['sign']);return new Uint8Array(await crypto.subtle.sign('HMAC',k,data));}
+function i2b(n){const b=new Uint8Array(8);for(let i=7;i>=0;i--){b[i]=n&0xFF;n=Math.floor(n/256);}return b;}
+async function totp(secret,period,digits){const key=b32dec(secret);const counter=Math.floor(Date.now()/1000/period);const mac=await hmac1(key,i2b(counter));const off=mac[19]&0xF;const code=((mac[off]&0x7F)<<24)|(mac[off+1]<<16)|(mac[off+2]<<8)|mac[off+3];const raw=String(code%Math.pow(10,digits)).padStart(digits,'0');return digits===6?raw.slice(0,3)+' '+raw.slice(3):raw.slice(0,3)+' '+raw.slice(3,6)+' '+raw.slice(6);}
+
+let history=[],lastCode='',showSecret=false;
+function toggleSecret(){showSecret=!showSecret;document.getElementById('secretInput').type=showSecret?'text':'password';document.getElementById('eyeIcon').className=showSecret?'ti ti-eye-off':'ti ti-eye';}
+
+async function refresh(){
+  const secret=document.getElementById('secretInput').value.trim();
+  const period=parseInt(document.getElementById('periodSelect').value);
+  const digits=parseInt(document.getElementById('digitsSelect').value);
+  if(!secret)return;
+  try{
+    const otp=await totp(secret,period,digits);
+    document.getElementById('otpDisplay').textContent=otp;
+    const plain=otp.replace(/\s/g,'');
+    if(plain!==lastCode){history.unshift({otp:plain,ts:Date.now()});if(history.length>5)history.pop();lastCode=plain;renderHistory();}
+    verifyOTP();
+  }catch(e){document.getElementById('otpDisplay').textContent='--- ---';}
+}
+
+function renderHistory(){
+  const el=document.getElementById('historyList');
+  if(!history.length){el.innerHTML='<div class="empty-hist">No codes generated yet.</div>';return;}
+  el.innerHTML=history.map(h=>{
+    const diff=Math.floor((Date.now()-h.ts)/1000);
+    const ago=diff<60?diff+' secs ago':Math.floor(diff/60)+' mins ago';
+    const fmt=h.otp.length===6?h.otp.slice(0,3)+' '+h.otp.slice(3):h.otp.slice(0,3)+' '+h.otp.slice(3,6)+' '+h.otp.slice(6);
+    return`<div class="history-item"><div class="hist-icon"><i class="ti ti-clock"></i></div><div><div class="hist-otp">${fmt}</div><div class="hist-ago">${ago}</div></div><i class="ti ti-chevron-right hist-arrow"></i></div>`;
+  }).join('');
+}
+
+function clearHistory(){history=[];lastCode='';renderHistory();}
+
+async function verifyOTP(){
+  const input=document.getElementById('verifyInput').value.replace(/\s/g,'').trim();
+  const res=document.getElementById('verifyResult');
+  if(!input){res.textContent='';return;}
+  const secret=document.getElementById('secretInput').value.trim();
+  const period=parseInt(document.getElementById('periodSelect').value);
+  const digits=parseInt(document.getElementById('digitsSelect').value);
+  if(!secret)return;
+  try{
+    const current=(await totp(secret,period,digits)).replace(/\s/g,'');
+    if(input===current){res.style.color='#0F6E56';res.innerHTML='<i class="ti ti-circle-check" style="font-size:14px;vertical-align:-2px;margin-right:4px"></i>Valid OTP — matches current code';}
+    else{res.style.color='#A32D2D';res.innerHTML='<i class="ti ti-circle-x" style="font-size:14px;vertical-align:-2px;margin-right:4px"></i>Invalid OTP';}
+  }catch(e){res.textContent='';}
+}
+
+async function copyOTP(){
+  const otp=document.getElementById('otpDisplay').textContent.replace(/\s/g,'');
+  if(!otp||otp.includes('-'))return;
+  try{
+    await navigator.clipboard.writeText(otp);
+    const btn=document.getElementById('copyBtn');
+    btn.classList.add('copied');
+    btn.innerHTML='<i class="ti ti-check" style="font-size:14px"></i> Copied!';
+    setTimeout(()=>{btn.classList.remove('copied');btn.innerHTML='<i class="ti ti-copy" style="font-size:14px"></i> Copy';},2000);
+  }catch(e){}
+}
+
+function tick(){
+  const period=parseInt(document.getElementById('periodSelect').value);
+  const elapsed=(Date.now()/1000)%period;
+  const remaining=period-elapsed;
+  const pct=(remaining/period)*100;
+  const bar=document.getElementById('timerBar');
+  bar.style.width=pct.toFixed(1)+'%';
+  bar.className='otp-bar-fill'+(pct<20?' danger':pct<40?' warn':'');
+  document.getElementById('expireLabel').textContent='Expires in '+Math.ceil(remaining)+'s';
+  if(remaining<1)refresh();
+}
+
+setInterval(tick,500);
+setInterval(renderHistory,10000);
+refresh();
+</script>
+</body>
+</html>
+#   O T P - G e n e r a t o r  
+ 
